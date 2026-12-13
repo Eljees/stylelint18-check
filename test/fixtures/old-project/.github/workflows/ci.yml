@@ -1,0 +1,14 @@
+name: ci
+on: push
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci && npx stylelint "**/*.scss" --mw 0
+      - run: npm install -g stylelint stylelint-config-standard

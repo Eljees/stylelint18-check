@@ -1,0 +1,13 @@
+{
+  "name": "old-project",
+  "scripts": {
+    "lint:css": "stylelint \"**/*.css\" --fix lax --aei --ignorePath .gitignore --cache=false -c=stylelint.config.mjs",
+    "lint:glob": "stylelint \"src/**/*.css\" --globby-options '{\"gitignore\":true,\"dot\":true}'",
+    "build": "vite build && stylelint-config-standard"
+  },
+  "devDependencies": {
+    "stylelint": "^17.4.0",
+    "stylelint-old-plugin": "^1.0.0",
+    "stylelint-config-good": "^2.0.0"
+  }
+}

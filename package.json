@@ -1,0 +1,12 @@
+{
+  "name": "stylelint18-check",
+  "version": "0.1.0",
+  "description": "Find what breaks, or silently changes, when you upgrade to Stylelint 18: config, CLI flags in scripts and CI, plugin code and installed plugins. Each finding links to the official migration guide.",
+  "bin": { "stylelint18-check": "bin/stylelint18-check.js" },
+  "main": "src/scan.js",
+  "files": ["bin", "src", "action.yml", "README.md", "LICENSE"],
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=18" },
+  "keywords": ["stylelint", "stylelint18", "stylelint-plugin", "stylelint-config", "migration", "upgrade", "github-action"],
+  "license": "MIT"
+}

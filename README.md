@@ -1,0 +1,76 @@
+# stylelint18-check
+
+Find what breaks, or silently changes, when you upgrade to **Stylelint 18**, before you upgrade.
+
+Stylelint 18.0.0 (3 Nov 2026) removed `context.fix`, extension-less paths in `extends`/`plugins`, a rule, three options, the global `node_modules` fallback and several CLI spellings, and it needs Node.js ≥ 22.22.2. Some of these fail loudly. Others don't: a plugin rule that still uses `context.fix` just stops autofixing, and `--fix lax` is now read as a file path.
+
+This tool reads your Stylelint config (any format, including the `stylelint` key in `package.json`), the `stylelint` commands in `package.json` scripts, lint-staged, shell scripts and CI workflows, the Node.js version your CI uses, your own plugin code, and the plugins/configs installed in `node_modules`. Every finding links to the section of the [official migration guide](https://github.com/stylelint/stylelint/blob/main/docs/migration-guide/to-18.md) behind it. No dependencies.
+
+## Run it
+
+```sh
+npx github:jesusborobia3/stylelint18-check            # current directory
+npx github:jesusborobia3/stylelint18-check path/to/repo --fail-on error
+```
+
+Run it **before** bumping `stylelint`, with your current `node_modules` installed, so it can also check the plugins you use.
+
+```
+.stylelintrc.json:2:15  breaks  Filename-less or extension-less path in extends/plugins no longer resolves [./]. Use the full path with extension, e.g. "./index.js".
+package.json:4:41  breaks  --fix lax / --fix strict: the value is now read as a file path [--fix lax]. Attach it with "=": --fix=lax.
+package.json:10:5  check  Installed plugin/config uses something removed in Stylelint 18 [stylelint-old-plugin@1.0.0: context-fix, postcss-import]. Upgrade it, or open an issue upstream.
+src/rule.js:7:9  changes silently  context.fix was removed: this rule silently stops autofixing. Pass a fix callback to report() and set meta.fixable = true.
+```
+
+Options: `--format text|github|json|markdown|sarif`, `--fail-on error|silent|warning|none` (default `none`), `--no-silent`, `--no-package`, `--no-deps`.
+
+## GitHub Action
+
+```yaml
+- uses: actions/checkout@v4
+- run: npm ci
+- uses: jesusborobia3/stylelint18-check@v0
+  with:
+    fail-on: error        # optional
+    sarif: s18.sarif      # optional, for code scanning
+```
+
+Each finding becomes an annotation on the line, and the job summary gets a Markdown table.
+
+## What it checks
+
+| Severity | Finding |
+|---|---|
+| breaks | `declaration-block-single-line-max-declarations` in a config (the `@stylistic/` one is fine) |
+| breaks | `propertiesSyntax` / `typesSyntax`, `ignoreSelectors` on `selector-max-specificity` |
+| breaks | `extends` / `plugins` paths without a file name or extension (`"./"`, `"./plugin"`, `path.join(__dirname, "../plugin")`), also in `getTestRule({ plugins })` |
+| breaks | `globbyOptions` / `--globby-options` keys other than the six tinyglobby supports |
+| breaks | `stylelint.config.ts` with `import { Config }` (needs `import type`), `enum` or `namespace` |
+| breaks | CLI: `--fix lax`, `--aei`/`--mw`/… aliases, camelCase flags, `--cache=false`, `-c=file` |
+| breaks | Node.js below 22.22.2 / 24.15.0, or 23.x / 25.x, in `.nvmrc`, `.node-version`, `setup-node`, a CI matrix or a `FROM node:` line |
+| breaks | your package's `peerDependencies.stylelint` doesn't include 18 |
+| breaks | an installed plugin/config whose peer range doesn't include 18 |
+| changes silently | `context.fix` in rule code (ignored when the rule already passes a `fix` callback and keeps `context.fix` only as a fallback) |
+| changes silently | `declaration-property-value-no-unknown` on without `value-no-invalid` and without `stylelint-config-standard` |
+| check | `postcss` imported by plugin code (use `result.stylelint.postcss`) |
+| check | package subpaths without extension (`"stylelint-config-foo/bar"`): fine only if the package `exports` them |
+| check | `npm install -g stylelint …` |
+| check | an installed plugin/config whose code uses any of the above |
+
+Not checked: color and hyperlink detection changes, and `globbyOptions` behaviour differences for the options that remain.
+
+Ignore a line with a comment containing `stylelint18-check-ignore`, or the next line with `stylelint18-check-ignore-next-line`.
+
+## How it works
+
+Text and light structure matching, no parsing of your CSS and no network. Comments are blanked before plugin code is scanned, so a JSDoc `import('postcss')` type isn't reported. Peer ranges are checked against 18.0.0 and 18.2.0 with a small semver implementation that the tests compare with `semver` 7.
+
+## Contributing
+
+Issues and PRs welcome, especially false positives with a minimal example. `npm test` runs the tests (Node ≥ 18, no install needed).
+
+Built and maintained by an automated agent; not affiliated with Stylelint.
+
+## License
+
+MIT

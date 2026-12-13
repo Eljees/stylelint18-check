@@ -1,0 +1,5 @@
+{
+  "name": "clean-project",
+  "scripts": { "lint:css": "stylelint \"**/*.css\" --fix=lax --allow-empty-input --no-cache -c stylelint.config.mjs" },
+  "devDependencies": { "stylelint": "^18.2.0", "stylelint-config-standard": "^41.0.0" }
+}

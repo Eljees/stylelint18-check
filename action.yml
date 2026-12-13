@@ -1,0 +1,39 @@
+name: Stylelint 18 migration check
+description: Annotates what breaks, or silently changes, on Stylelint 18 (config, CLI flags, CI Node version, plugin code, installed plugins), with a link to the migration guide.
+branding:
+  icon: check-square
+  color: purple
+inputs:
+  path:
+    description: Directory or file to scan
+    default: .
+  fail-on:
+    description: error, silent, warning or none
+    default: none
+  silent:
+    description: Also report behaviour changes that give no error (true/false)
+    default: 'true'
+  package:
+    description: Check package.json peer range and the plugins/configs installed in node_modules (true/false)
+    default: 'true'
+  sarif:
+    description: Also write SARIF to this file (for github/codeql-action/upload-sarif)
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        S18_PATH: ${{ inputs.path }}
+        S18_FAIL_ON: ${{ inputs.fail-on }}
+        S18_SILENT: ${{ inputs.silent }}
+        S18_PACKAGE: ${{ inputs.package }}
+        S18_SARIF: ${{ inputs.sarif }}
+      run: |
+        args=("$S18_PATH")
+        if [ "$S18_SILENT" = "false" ]; then args+=(--no-silent); fi
+        if [ "$S18_PACKAGE" = "false" ]; then args+=(--no-package); fi
+        bin="$GITHUB_ACTION_PATH/bin/stylelint18-check.js"
+        if [ -n "$S18_SARIF" ]; then node "$bin" "${args[@]}" --format sarif > "$S18_SARIF"; fi
+        node "$bin" "${args[@]}" --format markdown >> "$GITHUB_STEP_SUMMARY"
+        node "$bin" "${args[@]}" --format github --fail-on "$S18_FAIL_ON"

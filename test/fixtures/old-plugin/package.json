@@ -1,0 +1,1 @@
+{ "name": "stylelint-my-plugin", "version": "3.0.0", "peerDependencies": { "stylelint": "^16.8.0 || ^17.0.0" } }
