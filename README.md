@@ -61,6 +61,21 @@ Not checked: color and hyperlink detection changes, and `globbyOptions` behaviou
 
 Ignore a line with a comment containing `stylelint18-check-ignore`, or the next line with `stylelint18-check-ignore-next-line`.
 
+## Plugin and config index
+
+`data/packages.json` lists the 300 most downloaded Stylelint plugins, shareable configs and tools on npm, rebuilt every Friday by `.github/workflows/weekly.yml`. Each package's latest tarball (and a newer pre-release, if there is one) goes through the same checks the CLI runs on `node_modules`, and its `stylelint` peer range is read.
+
+| Verdict | Meaning |
+|---|---|
+| `breaks` | Uses something Stylelint 18 removed (rule, option, extension-less path in `extends`/`plugins`) |
+| `silent` | A rule still relies on `context.fix`: it loads, but stops autofixing |
+| `peer` | Code looks fine, but the peer range excludes 18, so `npm install` refuses it next to Stylelint 18 |
+| `check` | Only worth a look (`postcss` import, package subpath without extension) |
+| `ready` | Peer range includes 18 and nothing found |
+| `no-peer` | No peer range and nothing found |
+
+On 13 Dec 2026: 28 break (690,000 downloads a week), 6 stop autofixing silently, 93 are blocked only by their peer range (3 M a week) and 107 are ready, including every official package. Only names, versions, peer ranges, download counts and findings are stored.
+
 ## How it works
 
 Text and light structure matching, no parsing of your CSS and no network. Comments are blanked before plugin code is scanned, so a JSDoc `import('postcss')` type isn't reported. Peer ranges are checked against 18.0.0 and 18.2.0 with a small semver implementation that the tests compare with `semver` 7.

@@ -51,6 +51,14 @@ class Collector {
 
 // ---------- config files ----------
 
+// True if idx sits in a JS comment (// or /* */, string-aware) or after a YAML "#".
+function inComment(text, idx, blanked) {
+  const bl = blanked || blankComments(text);
+  if (bl[idx] === ' ' && text[idx] !== ' ') return true;
+  const lineStart = text.lastIndexOf('\n', idx - 1) + 1;
+  return /(^|\s)#/.test(text.slice(lineStart, idx));
+}
+
 function hasExt(seg) { return /\.[A-Za-z0-9]+$/.test(seg); }
 
 function classifyLocator(v) {
@@ -117,8 +125,17 @@ function locatorValues(text) {
 
 function scanConfigText(c, file, text, { isConfigFile }) {
   let m;
-  const rr = /(?<!@stylistic\/)\bdeclaration-block-single-line-max-declarations\b/g;
-  while ((m = rr.exec(text))) c.add('removed-rule', file, text, m.index);
+  // Any namespaced rule ("@stylistic/…", "@stylistic/scss/…", "plugin/…") is fine:
+  // only the bare core rule was removed.
+  const rr = /(?<![\w@.-]\/)\bdeclaration-block-single-line-max-declarations\b/g;
+  // Configs built with @stylistic's defineStylistic() write short names that get the
+  // "@stylistic/" prefix at runtime (e.g. @stylistic/stylelint-config), so they are fine.
+  const stylisticShort = /\bdefineStylistic(Override)?\s*\(/.test(text);
+  let blanked = null;
+  while (!stylisticShort && (m = rr.exec(text))) {
+    blanked = blanked || blankComments(text);
+    if (!inComment(text, m.index, blanked)) c.add('removed-rule', file, text, m.index);
+  }
   const sy = /\b(propertiesSyntax|typesSyntax)\b/g;
   while ((m = sy.exec(text))) c.add('removed-syntax-options', file, text, m.index, m[1]);
   const ms = /selector-max-specificity/g;
@@ -427,5 +444,5 @@ function scan(target, opts = {}) {
 
 module.exports = {
   scan, blankComments, checkPackageDir, scanConfigText, scanPluginCode, scanCommands, scanTsConfig,
-  classifyLocator, locatorValues, nodeVersionBad, peerAdmits18, Collector,
+  classifyLocator, locatorValues, inComment, nodeVersionBad, peerAdmits18, Collector,
 };

@@ -1,0 +1,43 @@
+name: weekly index
+
+on:
+  schedule:
+    - cron: '37 6 * * 5'
+  push:
+    branches: [main]
+    paths: ['index/build.js', 'index/verdict.js', 'src/scan.js', 'src/rules.js', 'src/semver.js', '.github/workflows/weekly.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Scan the Stylelint plugins and configs published on npm
+        run: node index/build.js --max 300
+      - name: Tests (shape of the new index)
+        run: npm test
+      - name: Commit data
+        run: |
+          git config user.name "stylelint18-check bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "data: weekly index $(date -u +%F)"
+          # Other pushes may land while this job runs: rebase (the fresh data wins) and retry.
+          ok=0
+          for n in 1 2 3; do
+            if git pull --rebase -X theirs -q origin main && git push; then ok=1; break; fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((n * 15))
+          done
+          [ "$ok" = 1 ]
