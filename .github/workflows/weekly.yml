@@ -5,7 +5,7 @@ on:
     - cron: '37 6 * * 5'
   push:
     branches: [main]
-    paths: ['index/build.js', 'index/verdict.js', 'src/scan.js', 'src/rules.js', 'src/semver.js', '.github/workflows/weekly.yml']
+    paths: ['index/build.js', 'index/verdict.js', 'src/scan.js', 'src/rules.js', 'src/semver.js', 'index/events.js', '.github/workflows/weekly.yml']
 
 permissions:
   contents: write
@@ -23,8 +23,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Keep the previous index (for the RSS of changes)
+        run: cp data/packages.json /tmp/old-packages.json || true
       - name: Scan the Stylelint plugins and configs published on npm
         run: node index/build.js --max 300
+      - name: Record verdict changes
+        run: node index/events.js /tmp/old-packages.json data/packages.json --out data/events.json
       - name: Tests (shape of the new index)
         run: npm test
       - name: Commit data

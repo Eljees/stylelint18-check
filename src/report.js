@@ -9,6 +9,15 @@ function msg(f) {
   return `${r.title}${f.detail ? ` [${f.detail}]` : ''}. ${r.fix}.`;
 }
 
+// Findings about an installed package link to its row in the weekly index.
+const INDEX = 'https://jesusborobia3.github.io/stylelint18-check/';
+function anchor(name) { return String(name).replace(/^@/, '').replace(/[^A-Za-z0-9._/-]+/g, '-'); }
+function indexUrl(f) {
+  if (!/^dep-/.test(f.rule) || !f.detail) return null;
+  const m = /^((?:@[^/\s]+\/)?[^@\s]+)@/.exec(f.detail);
+  return m ? `${INDEX}#${anchor(m[1])}` : null;
+}
+
 function counts(findings) {
   const n = { error: 0, silent: 0, warning: 0 };
   for (const f of findings) n[f.severity]++;
@@ -19,7 +28,8 @@ function text(res) {
   if (!res.findings.length) return `stylelint18-check: nothing to change for Stylelint 18 (${res.files} files).\n`;
   const out = [];
   for (const f of res.findings) {
-    out.push(`${f.file}:${f.line}:${f.col}  ${LABEL[f.severity]}  ${msg(f)}\n    ${link(f.rule)}`);
+    const ix = indexUrl(f);
+    out.push(`${f.file}:${f.line}:${f.col}  ${LABEL[f.severity]}  ${msg(f)}\n    ${link(f.rule)}${ix ? `\n    index: ${ix}` : ''}`);
   }
   const n = counts(res.findings);
   out.push(`\n${n.error} break, ${n.silent} change silently, ${n.warning} to check. Guide: ${GUIDE}`);
@@ -44,7 +54,7 @@ function markdown(res) {
   out.push('| Where | What | Fix |', '|---|---|---|');
   const cell = (s) => String(s).replace(/\|/g, '\\|');
   for (const f of res.findings) {
-    out.push(`| \`${cell(f.file)}:${f.line}\` | ${LABEL[f.severity]}: ${cell(RULES[f.rule].title)}${f.detail ? ` (\`${cell(f.detail)}\`)` : ''} | ${cell(RULES[f.rule].fix)} ([guide](${link(f.rule)})) |`);
+    out.push(`| \`${cell(f.file)}:${f.line}\` | ${LABEL[f.severity]}: ${cell(RULES[f.rule].title)}${f.detail ? ` (\`${cell(f.detail)}\`)` : ''} | ${cell(RULES[f.rule].fix)} ([guide](${link(f.rule)})${indexUrl(f) ? `, [index](${indexUrl(f)})` : ''}) |`);
   }
   return out.join('\n') + '\n';
 }
@@ -74,4 +84,4 @@ function failed(findings, failOn) {
   return findings.some((f) => RANK[f.severity] >= min);
 }
 
-module.exports = { text, github, markdown, sarif, failed, counts, msg };
+module.exports = { text, github, markdown, sarif, failed, counts, msg, indexUrl, anchor, INDEX };

@@ -76,6 +76,8 @@ Ignore a line with a comment containing `stylelint18-check-ignore`, or the next 
 
 On 13 Dec 2026: 28 break (690,000 downloads a week), 6 stop autofixing silently, 93 are blocked only by their peer range (3 M a week) and 107 are ready, including every official package. Only names, versions, peer ranges, download counts and findings are stored.
 
+Browse it at **https://jesusborobia3.github.io/stylelint18-check/**: one row per package with an anchor (`#wordpress/stylelint-config`), filters by verdict and kind, and the file and line of each finding. When the CLI finds an installed package with a problem, it prints the link to that package's row. Verdict changes between weekly runs go to an [RSS feed](https://jesusborobia3.github.io/stylelint18-check/feed.xml) (`data/events.json`).
+
 ## How it works
 
 Text and light structure matching, no parsing of your CSS and no network. Comments are blanked before plugin code is scanned, so a JSDoc `import('postcss')` type isn't reported. Peer ranges are checked against 18.0.0 and 18.2.0 with a small semver implementation that the tests compare with `semver` 7.
