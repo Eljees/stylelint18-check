@@ -24,6 +24,16 @@ src/rule.js:7:9  changes silently  context.fix was removed: this rule silently s
 
 Options: `--format text|github|json|markdown|sarif`, `--fail-on error|silent|warning|none` (default `none`), `--no-silent`, `--no-package`, `--no-deps`.
 
+Use `--rule <id>` to run just one check, or repeat it to select several. Prefix an ID with `-` to skip that check. With no positive IDs, all checks start enabled. Exclusions win in either order, and only the remaining findings count toward `--fail-on`. Run `--help` for the full list of IDs.
+
+```sh
+# Check only CLI flag changes
+npx github:jesusborobia3/stylelint18-check --rule cli-fix-space --rule cli-alias --rule cli-camelcase --rule cli-bool-value --rule cli-short-equals
+
+# Run all checks except the Node.js version check
+npx github:jesusborobia3/stylelint18-check --rule=-node-version
+```
+
 ## GitHub Action
 
 ```yaml

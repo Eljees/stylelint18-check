@@ -177,3 +177,45 @@ test('CLI exit codes and --no-silent', () => {
   const unk = spawnSync('node', [BIN, '--nope']);
   assert.strictEqual(unk.status, 2);
 });
+
+test('CLI --rule selects checks, skips by ID and respects existing switches', () => {
+  const target = path.join(FX, 'old-project');
+  const run = (...args) => JSON.parse(execFileSync(process.execPath, [BIN, target, '--format=json', ...args]));
+  const all = run();
+  const selected = all.filter((f) => ['cli-fix-space', 'cli-alias'].includes(f.rule));
+  assert.deepStrictEqual(run('--rule', 'cli-alias', '--rule=cli-fix-space', '--rule', 'cli-alias'), selected);
+  assert.deepStrictEqual(run('--rule=-node-version'), all.filter((f) => f.rule !== 'node-version'));
+  assert.deepStrictEqual(run('--rule=-cli-alias', '--rule', 'cli-alias', '--fail-on=error'), []);
+  assert.deepStrictEqual(run('--rule', 'dep-code', '--no-deps'), []);
+  assert.deepStrictEqual(run('--rule', 'value-no-invalid', '--no-silent'), []);
+});
+
+test('CLI --rule limits reports and --fail-on to the selected findings', () => {
+  const args = [BIN, path.join(FX, 'old-plugin'), '--rule', 'postcss-import', '--format=sarif'];
+  const result = spawnSync(process.execPath, [...args, '--fail-on=error']);
+  assert.strictEqual(result.status, 0);
+  const [run] = JSON.parse(result.stdout).runs;
+  assert.deepStrictEqual(run.results.map((r) => r.ruleId), ['postcss-import']);
+  assert.deepStrictEqual(run.tool.driver.rules.map((r) => r.id), ['postcss-import']);
+  assert.strictEqual(spawnSync(process.execPath, [...args, '--fail-on=warning']).status, 1);
+});
+
+test('CLI --rule lists known IDs and rejects unknown or missing values', () => {
+  const help = execFileSync(process.execPath, [BIN, '--help'], { encoding: 'utf8' });
+  for (const id of Object.keys(RULES)) assert.ok(help.includes(id), id);
+  for (const arg of ['--rule', '--rule=', '--rule=cli-typo', '--rule=-cli-typo', '--rule=toString']) {
+    const result = spawnSync(process.execPath, [BIN, arg], { encoding: 'utf8' });
+    assert.strictEqual(result.status, 2);
+    assert.match(result.stderr, /needs a value|unknown rule/);
+  }
+});
+
+test('selected checks skip other detectors before they submit findings', (t) => {
+  const add = t.mock.method(s.Collector.prototype, 'add');
+  const found = s.scan(path.join(FX, 'old-project'), {
+    rules: new Set(['cli-fix-space', 'cli-alias']),
+  });
+  assert.ok(found.findings.length > 0);
+  const calledRules = new Set(add.mock.calls.map(({ arguments: args }) => args[0]));
+  assert.deepStrictEqual([...calledRules].sort(), ['cli-alias', 'cli-fix-space']);
+});
