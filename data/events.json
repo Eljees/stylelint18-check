@@ -1,1 +1,100 @@
-[]
+[
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "@wordpress/stylelint-config",
+  "from": "breaks",
+  "to": "check",
+  "version": "28.0.1",
+  "prevVersion": "27.3.0",
+  "kind": "release"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "stylelint-config-carbon",
+  "from": "peer",
+  "to": "ready",
+  "version": "1.27.0",
+  "prevVersion": "1.26.0",
+  "kind": "release"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "stylelint-config-adidas",
+  "from": null,
+  "to": "breaks",
+  "version": "3.1.0",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "stylelint-images",
+  "from": null,
+  "to": "peer",
+  "version": "2.0.1",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "@craftworks/stylelint-config-angular",
+  "from": null,
+  "to": "check",
+  "version": "8.0.1",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "stylelint-plugin-a11y",
+  "from": null,
+  "to": "silent",
+  "version": "1.1.0",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "stylelint-config-valantic",
+  "from": null,
+  "to": "peer",
+  "version": "10.1.1",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "stylelint-config-rive",
+  "from": null,
+  "to": "peer",
+  "version": "2.0.0",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "@cloudflight/stylelint-plugin-vue",
+  "from": null,
+  "to": "peer",
+  "version": "0.8.6",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "@aquera/nile-lint",
+  "from": null,
+  "to": "silent",
+  "version": "0.1.28",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "@looker/stylelint-config",
+  "from": null,
+  "to": "check",
+  "version": "1.5.19",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-16T16:52:37.111Z",
+  "name": "@ornikar/stylelint-config",
+  "from": null,
+  "to": "peer",
+  "version": "14.0.2",
+  "kind": "added"
+ }
+]
