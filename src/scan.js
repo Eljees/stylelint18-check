@@ -39,8 +39,10 @@ function ignored(lines, ln) {
 }
 
 class Collector {
-  constructor() { this.findings = []; }
+  constructor(rules) { this.findings = []; this.rules = rules; }
+  enabled(rule) { return !this.rules || this.rules.has(rule); }
   add(rule, file, text, idx, detail) {
+    if (!this.enabled(rule)) return;
     const lines = text.split('\n');
     const { line, col } = lineOf(text, idx);
     if (ignored(lines, line)) return;
@@ -125,34 +127,44 @@ function locatorValues(text) {
 
 function scanConfigText(c, file, text, { isConfigFile }) {
   let m;
-  // Any namespaced rule ("@stylistic/…", "@stylistic/scss/…", "plugin/…") is fine:
-  // only the bare core rule was removed.
-  const rr = /(?<![\w@.-]\/)\bdeclaration-block-single-line-max-declarations\b/g;
-  // Configs built with @stylistic's defineStylistic() write short names that get the
-  // "@stylistic/" prefix at runtime (e.g. @stylistic/stylelint-config), so they are fine.
-  const stylisticShort = /\bdefineStylistic(Override)?\s*\(/.test(text);
-  let blanked = null;
-  while (!stylisticShort && (m = rr.exec(text))) {
-    blanked = blanked || blankComments(text);
-    if (!inComment(text, m.index, blanked)) c.add('removed-rule', file, text, m.index);
+  if (c.enabled('removed-rule')) {
+    // Any namespaced rule ("@stylistic/…", "@stylistic/scss/…", "plugin/…") is fine:
+    // only the bare core rule was removed.
+    const rr = /(?<![\w@.-]\/)\bdeclaration-block-single-line-max-declarations\b/g;
+    // Configs built with @stylistic's defineStylistic() write short names that get the
+    // "@stylistic/" prefix at runtime (e.g. @stylistic/stylelint-config), so they are fine.
+    const stylisticShort = /\bdefineStylistic(Override)?\s*\(/.test(text);
+    let blanked = null;
+    while (!stylisticShort && (m = rr.exec(text))) {
+      blanked = blanked || blankComments(text);
+      if (!inComment(text, m.index, blanked)) c.add('removed-rule', file, text, m.index);
+    }
   }
-  const sy = /\b(propertiesSyntax|typesSyntax)\b/g;
-  while ((m = sy.exec(text))) c.add('removed-syntax-options', file, text, m.index, m[1]);
-  const ms = /selector-max-specificity/g;
-  while ((m = ms.exec(text))) {
-    const win = text.slice(m.index, m.index + 400).split('\n').slice(0, 8).join('\n');
-    const k = win.indexOf('ignoreSelectors');
-    if (k !== -1) c.add('removed-ignore-selectors', file, text, m.index + k);
+  if (c.enabled('removed-syntax-options')) {
+    const sy = /\b(propertiesSyntax|typesSyntax)\b/g;
+    while ((m = sy.exec(text))) c.add('removed-syntax-options', file, text, m.index, m[1]);
   }
-  for (const [v, idx] of locatorValues(text)) {
-    const r = classifyLocator(v);
-    if (r) c.add(r, file, text, idx, v);
+  if (c.enabled('removed-ignore-selectors')) {
+    const ms = /selector-max-specificity/g;
+    while ((m = ms.exec(text))) {
+      const win = text.slice(m.index, m.index + 400).split('\n').slice(0, 8).join('\n');
+      const k = win.indexOf('ignoreSelectors');
+      if (k !== -1) c.add('removed-ignore-selectors', file, text, m.index + k);
+    }
   }
-  const go = /\bglobbyOptions["']?\s*:\s*\{([^}]*)\}/g;
-  while ((m = go.exec(text))) {
-    for (const k of keysOf(m[1])) if (!GLOBBY_OK.includes(k)) c.add('globby-options', file, text, m.index, k);
+  if (c.enabled('locator-path') || c.enabled('locator-subpath')) {
+    for (const [v, idx] of locatorValues(text)) {
+      const r = classifyLocator(v);
+      if (r) c.add(r, file, text, idx, v);
+    }
   }
-  if (isConfigFile && /declaration-property-value-no-unknown["']?\s*:\s*(true|\[\s*true)/.test(text) &&
+  if (c.enabled('globby-options')) {
+    const go = /\bglobbyOptions["']?\s*:\s*\{([^}]*)\}/g;
+    while ((m = go.exec(text))) {
+      for (const k of keysOf(m[1])) if (!GLOBBY_OK.includes(k)) c.add('globby-options', file, text, m.index, k);
+    }
+  }
+  if (c.enabled('value-no-invalid') && isConfigFile && /declaration-property-value-no-unknown["']?\s*:\s*(true|\[\s*true)/.test(text) &&
       !/value-no-invalid/.test(text) && !/stylelint-config-standard/.test(text)) {
     c.add('value-no-invalid', file, text, text.indexOf('declaration-property-value-no-unknown'));
   }
@@ -167,6 +179,7 @@ function keysOf(objBody) {
 }
 
 function scanTsConfig(c, file, text) {
+  if (!c.enabled('ts-config')) return;
   let m;
   const imp = /import\s+(?!type\b)\{([^}]*)\}\s*from\s*["']stylelint["']/g;
   while ((m = imp.exec(text))) {
@@ -220,26 +233,33 @@ function looksLikeStylelintCode(text) {
 }
 
 function scanPluginCode(c, file, raw) {
-  if (!looksLikeStylelintCode(raw)) return;
+  const locators = c.enabled('locator-path') || c.enabled('locator-subpath');
+  if (!(c.enabled('context-fix') || c.enabled('postcss-import') || locators) || !looksLikeStylelintCode(raw)) return;
   const text = blankComments(raw);
-  // A rule that already passes a fix callback and keeps context.fix only as a
-  // fallback for Stylelint < 16.8.2 keeps working on 18.
-  const hasFixCallback = /fixable\s*:\s*true|\.fixable\s*=\s*true/.test(text) && /\bfix\s*[:,}]/.test(text);
   let m;
-  const cf = /\bcontext\s*(\?\.|\.)\s*fix\b|\{[^{}]*\bfix\b[^{}]*\}\s*=\s*context\b/g;
-  while ((m = cf.exec(text))) if (!hasFixCallback) c.add('context-fix', file, raw, m.index);
-  const pc = /require\(\s*["']postcss["']\s*\)|\bfrom\s*["']postcss["']|import\(\s*["']postcss["']\s*\)/g;
-  while ((m = pc.exec(text))) {
-    // type-only imports are harmless
-    const lineStart = text.lastIndexOf('\n', m.index) + 1;
-    if (/^\s*import\s+type\b/.test(text.slice(lineStart, m.index))) continue;
-    c.add('postcss-import', file, raw, m.index);
+  if (c.enabled('context-fix')) {
+    // A rule that already passes a fix callback and keeps context.fix only as a
+    // fallback for Stylelint < 16.8.2 keeps working on 18.
+    const hasFixCallback = /fixable\s*:\s*true|\.fixable\s*=\s*true/.test(text) && /\bfix\s*[:,}]/.test(text);
+    const cf = /\bcontext\s*(\?\.|\.)\s*fix\b|\{[^{}]*\bfix\b[^{}]*\}\s*=\s*context\b/g;
+    while ((m = cf.exec(text))) if (!hasFixCallback) c.add('context-fix', file, raw, m.index);
   }
-  const tr = /getTestRule\s*\(\s*\{[^}]*\}/g;
-  while ((m = tr.exec(text))) {
-    for (const [v, idx] of locatorValues(m[0])) {
-      const r = classifyLocator(v);
-      if (r) c.add(r, file, raw, m.index + idx, v);
+  if (c.enabled('postcss-import')) {
+    const pc = /require\(\s*["']postcss["']\s*\)|\bfrom\s*["']postcss["']|import\(\s*["']postcss["']\s*\)/g;
+    while ((m = pc.exec(text))) {
+      // type-only imports are harmless
+      const lineStart = text.lastIndexOf('\n', m.index) + 1;
+      if (/^\s*import\s+type\b/.test(text.slice(lineStart, m.index))) continue;
+      c.add('postcss-import', file, raw, m.index);
+    }
+  }
+  if (locators) {
+    const tr = /getTestRule\s*\(\s*\{[^}]*\}/g;
+    while ((m = tr.exec(text))) {
+      for (const [v, idx] of locatorValues(m[0])) {
+        const r = classifyLocator(v);
+        if (r) c.add(r, file, raw, m.index + idx, v);
+      }
     }
   }
 }
@@ -248,34 +268,50 @@ function scanPluginCode(c, file, raw) {
 
 function scanCommands(c, file, text) {
   let m;
+  const cliRules = ['cli-fix-space', 'cli-alias', 'cli-camelcase', 'cli-bool-value', 'cli-short-equals', 'globby-options'];
   const cmd = /(?<![\w@\/-])(?:npx\s+|pnpm\s+(?:exec\s+)?|yarn\s+|bunx\s+|node_modules\/\.bin\/)?stylelint(?![\w-])(?!\.config|rc|\/)([^\n]*)/g;
-  while ((m = cmd.exec(text))) {
+  const scanFlags = cliRules.some((id) => c.enabled(id));
+  while (scanFlags && (m = cmd.exec(text))) {
     let args = m[1].split(/&&|\|\||;|(?<!\\)\|/)[0];
     const base = m.index + m[0].length - m[1].length;
     const at = (k) => base + k;
     let a;
-    const fx = /--fix\s+(lax|strict)\b/g;
-    while ((a = fx.exec(args))) c.add('cli-fix-space', file, text, at(a.index), a[0]);
-    const al = new RegExp(`(?<![\\w-])--(${Object.keys(ALIASES).join('|')})(?![\\w-])`, 'g');
-    while ((a = al.exec(args))) c.add('cli-alias', file, text, at(a.index), `--${a[1]} → --${ALIASES[a[1]]}`);
-    const cc = /(?<![\w-])--([a-z]+[A-Z][A-Za-z]*)/g;
-    while ((a = cc.exec(args))) {
-      const kebab = a[1].replace(/[A-Z]/g, (x) => '-' + x.toLowerCase());
-      c.add('cli-camelcase', file, text, at(a.index), `--${a[1]} → --${kebab}`);
+    if (c.enabled('cli-fix-space')) {
+      const fx = /--fix\s+(lax|strict)\b/g;
+      while ((a = fx.exec(args))) c.add('cli-fix-space', file, text, at(a.index), a[0]);
     }
-    const bv = /(?<![\w-])--([a-z][a-z-]*)=(true|false)\b/g;
-    while ((a = bv.exec(args))) {
-      c.add('cli-bool-value', file, text, at(a.index), `--${a[1]}=${a[2]} → ${a[2] === 'false' ? '--no-' + a[1] : '--' + a[1]}`);
+    if (c.enabled('cli-alias')) {
+      const al = new RegExp(`(?<![\\w-])--(${Object.keys(ALIASES).join('|')})(?![\\w-])`, 'g');
+      while ((a = al.exec(args))) c.add('cli-alias', file, text, at(a.index), `--${a[1]} → --${ALIASES[a[1]]}`);
     }
-    const se = /(?<![\w-])-([a-zA-Z])=/g;
-    while ((a = se.exec(args))) c.add('cli-short-equals', file, text, at(a.index), `-${a[1]}=`);
-    const gl = /--(?:globby-options|go)[=\s]+\\?["']?(\{[^}]*\})/g;
-    while ((a = gl.exec(args))) {
-      for (const k of keysOf(a[1].replace(/\\"/g, '"'))) if (!GLOBBY_OK.includes(k)) c.add('globby-options', file, text, at(a.index), k);
+    if (c.enabled('cli-camelcase')) {
+      const cc = /(?<![\w-])--([a-z]+[A-Z][A-Za-z]*)/g;
+      while ((a = cc.exec(args))) {
+        const kebab = a[1].replace(/[A-Z]/g, (x) => '-' + x.toLowerCase());
+        c.add('cli-camelcase', file, text, at(a.index), `--${a[1]} → --${kebab}`);
+      }
+    }
+    if (c.enabled('cli-bool-value')) {
+      const bv = /(?<![\w-])--([a-z][a-z-]*)=(true|false)\b/g;
+      while ((a = bv.exec(args))) {
+        c.add('cli-bool-value', file, text, at(a.index), `--${a[1]}=${a[2]} → ${a[2] === 'false' ? '--no-' + a[1] : '--' + a[1]}`);
+      }
+    }
+    if (c.enabled('cli-short-equals')) {
+      const se = /(?<![\w-])-([a-zA-Z])=/g;
+      while ((a = se.exec(args))) c.add('cli-short-equals', file, text, at(a.index), `-${a[1]}=`);
+    }
+    if (c.enabled('globby-options')) {
+      const gl = /--(?:globby-options|go)[=\s]+\\?["']?(\{[^}]*\})/g;
+      while ((a = gl.exec(args))) {
+        for (const k of keysOf(a[1].replace(/\\"/g, '"'))) if (!GLOBBY_OK.includes(k)) c.add('globby-options', file, text, at(a.index), k);
+      }
     }
   }
-  const g = /\b(?:npm\s+(?:i|install|add)\s+(?:-g|--global)|yarn\s+global\s+add|pnpm\s+(?:add|i|install)\s+(?:-g|--global))\b[^\n]*\bstylelint\b/g;
-  while ((m = g.exec(text))) c.add('global-resolution', file, text, m.index);
+  if (c.enabled('global-resolution')) {
+    const g = /\b(?:npm\s+(?:i|install|add)\s+(?:-g|--global)|yarn\s+global\s+add|pnpm\s+(?:add|i|install)\s+(?:-g|--global))\b[^\n]*\bstylelint\b/g;
+    while ((m = g.exec(text))) c.add('global-resolution', file, text, m.index);
+  }
 }
 
 // ---------- Node version ----------
@@ -296,6 +332,7 @@ function nodeVersionBad(spec) {
 }
 
 function scanNode(c, file, text, base) {
+  if (!c.enabled('node-version')) return;
   let m;
   if (base === '.nvmrc' || base === '.node-version') {
     const v = text.trim();
@@ -336,7 +373,7 @@ function scanPackageJson(c, file, text, root, opts) {
   let pj;
   try { pj = JSON.parse(text); } catch { return null; }
   const peer = pj.peerDependencies && pj.peerDependencies.stylelint;
-  if (peer && !peerAdmits18(peer)) c.add('peer-range', file, text, findKeyIndex(text, 'peerDependencies', 'stylelint'), peer);
+  if (c.enabled('peer-range') && peer && !peerAdmits18(peer)) c.add('peer-range', file, text, findKeyIndex(text, 'peerDependencies', 'stylelint'), peer);
   if (pj.stylelint && typeof pj.stylelint === 'object') {
     const s = text.indexOf('"stylelint"', text.indexOf('{') + 1);
     // Scan only the "stylelint" config block so other tools' "plugins" keys are ignored.
@@ -355,7 +392,7 @@ function scanPackageJson(c, file, text, root, opts) {
   if (pj.engines && pj.engines.node && /stylelint/.test(pj.name || '')) {
     // A plugin's own engines field is informational only; users' runtime is checked elsewhere.
   }
-  if (opts.deps !== false) scanDeps(c, file, text, pj, root);
+  if (opts.deps !== false && (c.enabled('dep-peer') || c.enabled('dep-code'))) scanDeps(c, file, text, pj, root);
   return pj;
 }
 
@@ -364,36 +401,38 @@ function scanDeps(c, file, text, pj, root) {
   for (const name of Object.keys(all)) {
     if (name === 'stylelint' || !/stylelint/.test(name)) continue;
     const dir = path.join(root, 'node_modules', ...name.split('/'));
-    const res = checkPackageDir(dir);
+    const res = checkPackageDir(dir, { scanCode: c.enabled('dep-code'), checkPeer: c.enabled('dep-peer') });
     if (!res) continue;
     const idx = findKeyIndex(text, pj.devDependencies && pj.devDependencies[name] ? 'devDependencies' : 'dependencies', name);
-    if (res.peer !== undefined && !res.peerOk) c.add('dep-peer', file, text, idx, `${name}@${res.version} (peer ${res.peer})`);
+    if (c.enabled('dep-peer') && res.peer !== undefined && !res.peerOk) c.add('dep-peer', file, text, idx, `${name}@${res.version} (peer ${res.peer})`);
     const kinds = [...new Set(res.findings.map((f) => f.rule))];
     if (kinds.length) c.add('dep-code', file, text, idx, `${name}@${res.version}: ${kinds.join(', ')}`);
   }
 }
 
 // Scans an installed or unpacked package (used for node_modules and by the index).
-function checkPackageDir(dir) {
+function checkPackageDir(dir, { scanCode = true, checkPeer = true } = {}) {
   let pj;
   try { pj = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch { return null; }
   const c = new Collector();
-  const files = walk(dir).filter((f) => CODE_RE.test(f) && !/\.d\.[cm]?ts$/.test(f) && !/(^|[\\/])(test|tests|__tests__|fixtures?)[\\/]|(^|[\\/])jest[.-]?setup|\.(test|spec)\.[cm]?[jt]s$/i.test(path.relative(dir, f))).slice(0, 400);
-  for (const f of files) {
-    let text;
-    try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
-    if (text.length > 2e6) continue;
-    const rel = path.relative(dir, f);
-    scanPluginCode(c, rel, text);
-    if (/(extends|plugins)\s*:/.test(text) && /stylelint|rules\s*:/.test(text)) scanConfigText(c, rel, text, { isConfigFile: false });
-  }
-  for (const f of walk(dir).filter((f) => /\.(json|ya?ml)$/.test(f) && path.basename(f) !== 'package.json').slice(0, 50)) {
-    const text = fs.readFileSync(f, 'utf8');
-    if (/rules|extends|plugins/.test(text)) scanConfigText(c, path.relative(dir, f), text, { isConfigFile: false });
+  if (scanCode) {
+    const files = walk(dir).filter((f) => CODE_RE.test(f) && !/\.d\.[cm]?ts$/.test(f) && !/(^|[\\/])(test|tests|__tests__|fixtures?)[\\/]|(^|[\\/])jest[.-]?setup|\.(test|spec)\.[cm]?[jt]s$/i.test(path.relative(dir, f))).slice(0, 400);
+    for (const f of files) {
+      let text;
+      try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
+      if (text.length > 2e6) continue;
+      const rel = path.relative(dir, f);
+      scanPluginCode(c, rel, text);
+      if (/(extends|plugins)\s*:/.test(text) && /stylelint|rules\s*:/.test(text)) scanConfigText(c, rel, text, { isConfigFile: false });
+    }
+    for (const f of walk(dir).filter((f) => /\.(json|ya?ml)$/.test(f) && path.basename(f) !== 'package.json').slice(0, 50)) {
+      const text = fs.readFileSync(f, 'utf8');
+      if (/rules|extends|plugins/.test(text)) scanConfigText(c, path.relative(dir, f), text, { isConfigFile: false });
+    }
   }
   const peer = pj.peerDependencies && pj.peerDependencies.stylelint;
   return {
-    name: pj.name, version: pj.version, peer, peerOk: peer === undefined ? null : peerAdmits18(peer),
+    name: pj.name, version: pj.version, peer, peerOk: !checkPeer || peer === undefined ? null : peerAdmits18(peer),
     findings: c.findings,
   };
 }
@@ -402,7 +441,7 @@ function checkPackageDir(dir) {
 
 function scan(target, opts = {}) {
   const root = fs.statSync(target).isDirectory() ? target : path.dirname(target);
-  const c = new Collector();
+  const c = new Collector(opts.rules);
   let usesStylelint = false;
   const files = walk(target);
   for (const f of files) {
