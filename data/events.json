@@ -1,5 +1,53 @@
 [
  {
+  "date": "2026-12-18T13:18:51.831Z",
+  "name": "@rws-aoa/stylelint-config",
+  "from": null,
+  "to": "peer",
+  "version": "5.1.0",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-18T13:18:51.831Z",
+  "name": "@zendeskgarden/stylelint-config",
+  "from": null,
+  "to": "breaks",
+  "version": "23.0.0",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-18T13:18:51.831Z",
+  "name": "@merkle-open/stylelint-config",
+  "from": null,
+  "to": "peer",
+  "version": "6.0.0",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-18T13:18:51.831Z",
+  "name": "stylelint-config-holy-grail",
+  "from": null,
+  "to": "peer",
+  "version": "13.0.5",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-18T13:18:51.831Z",
+  "name": "@anolilab/stylelint-config",
+  "from": null,
+  "to": "peer",
+  "version": "12.0.0",
+  "kind": "added"
+ },
+ {
+  "date": "2026-12-18T13:18:51.831Z",
+  "name": "@iadvize-oss/stylelint-config",
+  "from": null,
+  "to": "peer",
+  "version": "1.0.0",
+  "kind": "added"
+ },
+ {
   "date": "2026-12-16T16:52:37.111Z",
   "name": "@wordpress/stylelint-config",
   "from": "breaks",
