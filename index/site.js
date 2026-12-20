@@ -98,6 +98,8 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;pad
 .st{padding:.1em .4em;border-radius:3px;white-space:nowrap}.ready{background:#d9f2d9}.no-peer{background:#e8efe8}.check{background:#eef3c8}.peer{background:#fff1c2}.silent{background:#fbd9b5}.breaks{background:#f7c6c6}
 .flag{color:#b00;font-size:85%}.nx{color:#06c;font-size:85%}.muted{color:#777}.e{color:#900}.s{color:#a04800}.w{color:#7a5a00}
 button{margin:.1em;cursor:pointer}button.on{font-weight:bold}tr:target{outline:2px solid #36c}input,select{padding:.3em}code{font-size:90%}
+/* phones: one card per row instead of a table wider than the screen */
+@media (max-width:700px){thead{display:none}table,tbody,tr,td{display:block}tr[hidden]{display:none}tr{border-bottom:1px solid #8886;padding:.6em 0}td,td.n,td.num{border:0;padding:.1em 0;text-align:left;overflow-wrap:anywhere}td:empty{display:none}td:nth-child(5):not(:empty)::before{content:"Findings: ";font-size:85%;opacity:.7}td:nth-child(2):not(:empty)::before{content:"Weekly downloads: ";font-size:85%;opacity:.7}td:nth-child(4):not(:empty)::before{content:"Peer stylelint: ";font-size:85%;opacity:.7}}
 </style></head><body>
 <h1>Stylelint 18 plugin check</h1>
 <p>Stylelint 18 removed <code>context.fix</code>, extension-less paths in <code>extends</code> and <code>plugins</code>, a rule and three options,
@@ -113,8 +115,8 @@ and "Ready" only covers what the guide lists. Check your own project: <code>npx 
 <a href="${REPO}#github-action">GitHub Action</a>. Wrong row? <a href="${REPO}/issues">Open an issue</a>.
 · <a href="feed.xml">RSS of changes</a> · <a href="packages.json">JSON</a></small></p>
 ${recent ? `<h2>Recent changes</h2><ul>${recent}</ul>` : ''}
-<p>${vbtn} <select id="kind"><option value="all">plugins, configs and tools</option><option value="plugin">plugins</option><option value="config">configs</option><option value="tool">tools</option></select>
-<input id="q" type="search" placeholder="Filter by name"></p>
+<p>${vbtn} <select id="kind" aria-label="Kind"><option value="all">plugins, configs and tools</option><option value="plugin">plugins</option><option value="config">configs</option><option value="tool">tools</option></select>
+<input id="q" type="search" placeholder="Filter by name" aria-label="Filter by name"></p>
 <table><thead><tr><th>Package</th><th>Weekly</th><th>Verdict</th><th>Peer stylelint</th><th>Findings (hover for the fix)</th></tr></thead>
 <tbody>
 ${pkgs.map(row).join('\n')}
