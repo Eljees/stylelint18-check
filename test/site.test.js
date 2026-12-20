@@ -70,6 +70,7 @@ test('site: builds from the committed index', () => {
   const h = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
   assert.strictEqual((h.match(/<tr id=/g) || []).length, res.packages);
   assert.ok(!/\/home\/|\/tmp\/|runner\/work/.test(h), 'no local paths leak into the page');
+  assert.ok(h.includes('<details class="fix"><summary>Fix</summary>') && !h.includes('title="Fix:'), 'fixes do not need a mouse');
 });
 
 test('CLI report links installed packages to their index row', () => {
